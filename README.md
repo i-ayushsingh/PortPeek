@@ -20,6 +20,7 @@
   </p>
 
   <p align="center">
+    <a href="#-screenshots"><b>Screenshots</b></a> •
     <a href="#-quick-download--install"><b>Download Now</b></a> •
     <a href="#-why-portpeek"><b>Why PortPeek?</b></a> •
     <a href="#-features-at-a-glance"><b>Features</b></a> •
@@ -29,6 +30,31 @@
   </p>
 
 </div>
+
+---
+
+## 📸 Screenshots
+
+<p align="center">
+  <img src="screenshots/portpeek-overview.jpg" alt="PortPeek System Tray Overview" width="100%" />
+  <br/>
+  <sub><em>PortPeek living quietly in the Windows 11 system tray with an active local dev server detected.</em></sub>
+</p>
+
+<table align="center">
+  <tr>
+    <td align="center" valign="top">
+      <img src="screenshots/portpeek-aliases.png" alt="Custom Port Aliases (.portpeek)" />
+      <br/>
+      <sub><strong>Custom Port Aliases (<code>.portpeek</code>)</strong></sub>
+    </td>
+    <td align="center" valign="top">
+      <img src="screenshots/portpeek-devtools.png" alt="Developer Tools Submenu" />
+      <br/>
+      <sub><strong>Developer Tools Submenu</strong></sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
