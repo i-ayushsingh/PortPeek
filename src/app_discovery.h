@@ -2,10 +2,11 @@
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <cstdint>
+#include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
-#include <memory>
-#include <cstdint>
 
 struct DiscoveredSession {
     std::wstring applicationId;    // e.g. "ephe"
@@ -25,6 +26,26 @@ struct DiscoveredSession {
     }
 };
 
+enum class EpheIntegrationStatus {
+    NotInstalled,
+    InstalledInactive,
+    Active,
+    StaleOnly,
+    MalformedManifest,
+    UnsupportedProtocol,
+    Timeout
+};
+
+struct EpheDiscoveryReport {
+    EpheIntegrationStatus status = EpheIntegrationStatus::NotInstalled;
+    bool epheInstalled = false;
+    std::vector<DiscoveredSession> sessions;
+    size_t staleCount = 0;
+    size_t malformedCount = 0;
+    size_t unsupportedVersionCount = 0;
+    std::wstring detail;
+};
+
 class IAppDiscoveryProvider {
 public:
     virtual ~IAppDiscoveryProvider() = default;
@@ -37,21 +58,24 @@ public:
     std::wstring GetProviderId() const override { return L"ephe"; }
     std::vector<DiscoveredSession> DiscoverSessions() override;
 
+    // Detailed report distinguishing NotInstalled, InstalledInactive, Stale, Malformed, Unsupported, Active.
+    static EpheDiscoveryReport DiscoverDetailed(const std::wstring& directoryPath = L"",
+                                                bool verifyReachability = true,
+                                                bool verifyEpheHttp = true);
+
     // Public helpers for verification, testing, and custom directory probing
     static std::vector<DiscoveredSession> DiscoverFromDirectory(const std::wstring& directoryPath, bool verifyReachability = true);
-    static bool ParseAndValidateManifest(const std::string& jsonContent, DiscoveredSession& outSession);
-    static bool VerifyLocalPortReachable(uint16_t port, int timeoutMs = 25);
+    static bool ParseAndValidateManifest(const std::string& jsonContent, DiscoveredSession& outSession,
+                                         std::wstring* outReason = nullptr);
+    static bool VerifyLocalPortReachable(uint16_t port, int timeoutMs = 40);
+    // Bounded loopback HTTP sanity probe confirming endpoint looks like Ephe (not just any TCP listener).
+    static bool VerifyEpheHttpResponse(uint16_t port, int timeoutMs = 150);
 };
 
 class EpheLauncher {
 public:
-    // Finds the ephe.exe binary on the system (App Paths, standard install locations, PATH)
     static std::wstring FindEpheExecutable();
-
-    // Returns true if Ephe is installed or available on this system
     static bool IsEpheAvailable();
-
-    // Launches ephe.exe with --new-session parameter
     static bool LaunchNewSession(const std::wstring& customExePath = L"");
 };
 
@@ -61,11 +85,12 @@ public:
 
     void RegisterProvider(std::unique_ptr<IAppDiscoveryProvider> provider);
     std::vector<DiscoveredSession> DiscoverAllVerifiedSessions();
-    const std::vector<DiscoveredSession>& GetCachedSessions() const { return m_cachedSessions; }
+    std::vector<DiscoveredSession> GetCachedSessions() const;
     void Refresh();
 
 private:
     AppDiscoveryManager();
+    mutable std::mutex m_mutex;
     std::vector<std::unique_ptr<IAppDiscoveryProvider>> m_providers;
     std::vector<DiscoveredSession> m_cachedSessions;
 };

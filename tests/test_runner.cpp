@@ -3,12 +3,17 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <iostream>
+// Keep assertion checks active even in NDEBUG release builds of this console
+// test target, matching run_tests.bat verification.
+#undef NDEBUG
 #include <cassert>
 #include <vector>
 #include <fstream>
+#include <io.h>
+#include <fcntl.h>
 
 #include "ports.h"
-#include "process.h"
+#include "process_util.h"
 #include "probe.h"
 #include "theme.h"
 #include "config.h"
@@ -17,6 +22,15 @@
 #include "qrcode.h"
 #include "tunnel.h"
 #include "app_discovery.h"
+#include "radar.h"
+#include "canvas.h"
+#include "phase2_tests.h"
+#include "phase3_tests.h"
+#include "batch3_tests.h"
+#include "batch3_5_tests.h"
+#include "batch4_tests.h"
+#include "batch5_tests.h"
+#include "batch6_tests.h"
 
 #pragma comment(lib, "ws2_32.lib")
 #pragma comment(lib, "iphlpapi.lib")
@@ -26,6 +40,7 @@
 #pragma comment(lib, "shell32.lib")
 #pragma comment(lib, "advapi32.lib")
 #pragma comment(lib, "gdi32.lib")
+#pragma comment(lib, "version.lib")
 
 struct MockServerContext {
     SOCKET listenSock;
@@ -65,7 +80,7 @@ SOCKET StartMockHttpServer(uint16_t port) {
 
     sockaddr_in service{};
     service.sin_family = AF_INET;
-    service.sin_addr.s_addr = inet_addr("127.0.0.1");
+    inet_pton(AF_INET, "127.0.0.1", &service.sin_addr);
     service.sin_port = htons(port);
 
     if (bind(s, reinterpret_cast<SOCKADDR*>(&service), sizeof(service)) == SOCKET_ERROR) {
@@ -81,7 +96,19 @@ SOCKET StartMockHttpServer(uint16_t port) {
     return s;
 }
 
-int main() {
+int main(int argc, char** argv) {
+    // Self-exiting target mode for Test 25 so LaunchNewSession verification
+    // never leaves an interactive cmd.exe or inherited pipe behind.
+    if (argc == 2 && std::string(argv[1]) == "--new-session") {
+        return 0;
+    }
+
+    int helperExitCode = 0;
+    if (HandleOwnedHelperMode(argc, argv, helperExitCode)) {
+        return helperExitCode;
+    }
+
+    _setmode(_fileno(stdout), _O_U16TEXT);
     std::wcout << L"============================================================" << std::endl;
     std::wcout << L" PortPeek Comprehensive Verification Test Suite" << std::endl;
     std::wcout << L"============================================================" << std::endl;
@@ -91,6 +118,27 @@ int main() {
         std::wcerr << L"[FAIL] WSAStartup failed." << std::endl;
         return 1;
     }
+    if (argc == 2) {
+        const std::string mode = argv[1];
+        if (mode == "--phase2" || mode == "--phase3" || mode == "--benchmark-phase3" || mode == "--batch3" || mode == "--batch3.5" || mode == "--batch4" || mode == "--batch5" || mode == "--batch6") {
+            const int result = mode == "--phase2" ? RunPhase2Tests() :
+                (mode == "--phase3" ? RunPhase3Tests() :
+                (mode == "--batch3" ? RunBatch3Tests() :
+                (mode == "--batch3.5" ? RunBatch35Tests() :
+                (mode == "--batch4" ? RunBatch4Tests() :
+                (mode == "--batch5" ? RunBatch5Tests() :
+                (mode == "--batch6" ? RunBatch6Tests() : RunPhase3Benchmarks()))))));
+            WSACleanup();
+            return result;
+        }
+    }
+
+    // Redirect configuration tests to a scoped registry tree so automated
+    // verification never reads/mutates real user preferences or Run entries.
+    const std::wstring testRegistryRoot =
+        L"Software\\PortPeekTests\\" + std::to_wstring(GetCurrentProcessId());
+    ConfigManager::SetRegistryKeysForTesting(
+        testRegistryRoot, testRegistryRoot + L"\\Run");
 
     // Test 1: Theme Manager Initialization
     std::wcout << L"\n[TEST 1] Testing Theme Manager initialization..." << std::endl;
@@ -405,13 +453,13 @@ int main() {
     assert(!failedLaunch);
     std::wcout << L"  [PASS] Invalid executable launch handled gracefully (returned false)." << std::endl;
 
-    // Test 25: Process launch simulation with valid system binary
+    // Test 25: Process launch simulation with owned self-exiting binary
     std::wcout << L"\n[TEST 25] Ephe: Process launch execution..." << std::endl;
-    wchar_t sysDir[MAX_PATH];
-    GetSystemDirectoryW(sysDir, MAX_PATH);
-    std::wstring cmdExe = std::wstring(sysDir) + L"\\cmd.exe";
-    bool cmdLaunch = EpheLauncher::LaunchNewSession(cmdExe);
-    assert(cmdLaunch);
+    wchar_t selfExe[MAX_PATH] = {};
+    DWORD selfLen = GetModuleFileNameW(nullptr, selfExe, MAX_PATH);
+    assert(selfLen > 0 && selfLen < MAX_PATH);
+    bool selfLaunch = EpheLauncher::LaunchNewSession(selfExe);
+    assert(selfLaunch);
     std::wcout << L"  [PASS] CreateProcess invocation and handle cleanup verified." << std::endl;
 
     // Test 26: End-to-End Simulation: Launch -> Manifest Creation -> Discovery -> URL Extraction
@@ -474,10 +522,235 @@ int main() {
     assert(exactHostSess.GetLaunchUrl() == L"http://localhost:49566/?role=desktop");
     std::wcout << L"  [PASS] hostUrl preserved with ?role=desktop exactly as supplied by Ephe." << std::endl;
 
+    // Test 31: LAN adapter prioritization and virtual adapter filtering
+    std::wcout << L"\n[TEST 31] LAN: Primary IPv4 discovery and virtual adapter filtering..." << std::endl;
+    std::wstring lanIp = LanUtil::GetPrimaryLanIpv4();
+    std::wcout << L"  -> Primary LAN IP: " << lanIp << std::endl;
+    assert(!lanIp.empty());
+    assert(lanIp.rfind(L"169.254.", 0) != 0); // Must never be APIPA link-local
+    std::wstring testLanUrl = LanUtil::FormatLanUrl(3000);
+    assert(testLanUrl.find(L":3000") != std::wstring::npos);
+    assert(testLanUrl.rfind(L"http://", 0) == 0);
+    std::wcout << L"  -> Formatted LAN URL: " << testLanUrl << std::endl;
+    std::wcout << L"  [PASS] LAN adapter prioritization and URL formatting verified." << std::endl;
+
+    // Test 32: JSON and INI alias config support
+    std::wcout << L"\n[TEST 32] Aliases: Multi-format JSON and INI parsing..." << std::endl;
+    std::wstring testAliasDir = std::wstring(tempDir) + L"PortPeek_Alias_Test_" + std::to_wstring(GetTickCount64());
+    CreateDirectoryW(testAliasDir.c_str(), nullptr);
+    std::string jsonAlias = "{\n  \"3000\": \"Alpha Next App\",\n  \"8080\": \"Beta Go API\"\n}";
+    WriteTestJson(testAliasDir, L".portpeek", jsonAlias);
+    AliasManager::LoadAliasesFromFolder(testAliasDir);
+    assert(AliasManager::GetAliasForPort(3000) == L"Alpha Next App");
+    assert(AliasManager::GetAliasForPort(8080) == L"Beta Go API");
+    // Test INI fallback
+    std::string iniAlias = "5173=Vite Dashboard\n";
+    WriteTestJson(testAliasDir, L".portpeek", iniAlias);
+    AliasManager::LoadAliasesFromFolder(testAliasDir);
+    assert(AliasManager::GetAliasForPort(5173) == L"Vite Dashboard");
+    DeleteTestFile(testAliasDir, L".portpeek");
+    RemoveDirectoryW(testAliasDir.c_str());
+    std::wcout << L"  [PASS] Both JSON and INI .portpeek formats parsed cleanly." << std::endl;
+
+    // Test 33: Legacy bare-PID/tree termination APIs removed; safe policy seam is compiled instead
+    std::wcout << L"\n[TEST 33] Process safety: legacy PID/tree termination entrypoints removed..." << std::endl;
+    {
+        auto identity = ProcessUtil::GetProcessIdentity(GetCurrentProcessId());
+        assert(identity.pid == GetCurrentProcessId());
+        assert(identity.creationTime != 0);
+        assert(!identity.name.empty());
+    }
+    std::wcout << L"  [PASS] Stable process identity available; unsafe legacy helpers are gone." << std::endl;
+
+    // Test 34: Probe HTTP suppression on tray background sync (non-vacuous)
+    std::wcout << L"\n[TEST 34] Probe: HTTP probe suppression during fast sync..." << std::endl;
+    {
+        const uint16_t suppressionPort = 39891;
+        SOCKET suppressionSock = StartMockHttpServer(suppressionPort);
+        assert(suppressionSock != INVALID_SOCKET);
+        auto fastPorts = EnumerateListeningTcpPorts(false);
+        bool foundObserved = false;
+        for (const auto& p : fastPorts) {
+            if (p.port == suppressionPort) {
+                foundObserved = true;
+                assert(p.pid == GetCurrentProcessId());
+                assert(!p.listeners.empty());
+                assert(p.processIdentity.creationTime != 0);
+            }
+            assert(p.pageTitle.empty());
+        }
+        assert(foundObserved);
+        closesocket(suppressionSock);
+    }
+    std::wcout << L"  [PASS] Fast enumeration observed a live listener without HTTP probing." << std::endl;
+
+    // Test 35: Browser Mode & Installed Browsers Enumeration
+    std::wcout << L"\n[TEST 35] Config: Browser Mode & Installed Browsers..." << std::endl;
+    auto initialBrowserMode = ConfigManager::GetBrowserMode();
+    ConfigManager::SetBrowserMode(ConfigManager::BrowserMode::AlwaysAsk);
+    assert(ConfigManager::GetBrowserMode() == ConfigManager::BrowserMode::AlwaysAsk);
+    ConfigManager::SetBrowserMode(ConfigManager::BrowserMode::CustomBrowser);
+    ConfigManager::SetCustomBrowserPath(L"C:\\Test\\browser.exe");
+    ConfigManager::SetCustomBrowserName(L"TestBrowser");
+    assert(ConfigManager::GetBrowserMode() == ConfigManager::BrowserMode::CustomBrowser);
+    assert(ConfigManager::GetCustomBrowserPath() == L"C:\\Test\\browser.exe");
+    assert(ConfigManager::GetCustomBrowserName() == L"TestBrowser");
+    ConfigManager::SetBrowserMode(initialBrowserMode);
+
+    auto installedBrowsers = ConfigManager::GetInstalledBrowsers();
+    std::wcout << L"  -> Found " << installedBrowsers.size() << L" installed browsers:" << std::endl;
+    for (const auto& b : installedBrowsers) {
+        std::wcout << L"     - " << b.name << L" (" << b.exePath << L")" << std::endl;
+    }
+    std::wcout << L"  [PASS] Browser selection configuration and registry enumeration verified." << std::endl;
+
+    // Test 36: Sound Effects on Kill Configuration
+    std::wcout << L"\n[TEST 36] Config: Sound Effects Configuration..." << std::endl;
+    bool initialSound = ConfigManager::IsSoundEnabled();
+    ConfigManager::SetSoundEnabled(!initialSound);
+    assert(ConfigManager::IsSoundEnabled() == !initialSound);
+    ConfigManager::SetSoundEnabled(initialSound);
+    assert(ConfigManager::IsSoundEnabled() == initialSound);
+    std::wcout << L"  [PASS] Sound effects setting toggled and preserved." << std::endl;
+
+    // Test 37: Parent PID & Orphan Server Detection
+    std::wcout << L"\n[TEST 37] ProcessUtil: Parent PID & Orphan Server Detection..." << std::endl;
+    DWORD currentPid = GetCurrentProcessId();
+    DWORD parentPid = ProcessUtil::GetParentProcessId(currentPid);
+    std::wcout << L"  -> Current PID: " << currentPid << L", Parent PID: " << parentPid << std::endl;
+    assert(parentPid > 0);
+    bool orphanCheck = ProcessUtil::IsProcessOrphaned(9999999, L"nonexistent.exe");
+    assert(!orphanCheck);
+    std::wcout << L"  [PASS] Parent PID and process tree heuristics verified." << std::endl;
+
+    // Test 38: OpenAPI / Swagger Endpoint Detection
+    std::wcout << L"\n[TEST 38] Probe: OpenAPI / Swagger Endpoint Detection..." << std::endl;
+    const uint16_t swaggerTestPort = 39890;
+    SOCKET swaggerSock = StartMockHttpServer(swaggerTestPort);
+    assert(swaggerSock != INVALID_SOCKET);
+
+    MockServerContext swaggerCtx{ swaggerSock, true };
+    HANDLE hSwaggerThread = CreateThread(nullptr, 0, MockHttpServerThreadProc, &swaggerCtx, 0, nullptr);
+    assert(hSwaggerThread != nullptr);
+
+    std::wstring foundSwagger = NetProbe::ProbeSwaggerEndpoint(swaggerTestPort, 150);
+    std::wcout << L"  -> Detected Swagger endpoint: " << foundSwagger << std::endl;
+    assert(!foundSwagger.empty());
+    assert(foundSwagger == L"/docs");
+
+    swaggerCtx.running = false;
+    WaitForSingleObject(hSwaggerThread, 500);
+    CloseHandle(hSwaggerThread);
+    closesocket(swaggerSock);
+    std::wcout << L"  [PASS] Fast loopback Swagger /docs endpoint auto-detected." << std::endl;
+
+    // Test 39: Latency Sparkline String Generation
+    std::wcout << L"\n[TEST 39] Latency: Sparkline String Generator..." << std::endl;
+    ListeningPort sparkPort;
+    sparkPort.latencyMs = 4;
+    sparkPort.latencyHistory = { 2, 4, 15, 30, 85 };
+    std::wstring sparkStr = sparkPort.GetSparklineString();
+    std::wcout << L"  -> Generated sparkline: " << sparkStr << std::endl;
+    assert(!sparkStr.empty());
+    assert(sparkStr.front() == L'[' && sparkStr.back() == L']');
+    assert(sparkStr.find(L"ms") != std::wstring::npos);
+    std::wcout << L"  [PASS] Unicode block sparkline graph formatted properly." << std::endl;
+
+    // Test 40: Toolchain & %PATH% Radar
+    std::wcout << L"\n[TEST 40] Toolchain Radar: %PATH% Scanner & Collision Detector..." << std::endl;
+    auto scan = ToolchainRadar::ScanToolchains(true);
+    assert(!scan.tools.empty());
+    std::wcout << L"  -> Scanned " << scan.tools.size() << L" toolchains, found " << scan.totalToolsFound << L" active, collisions: " << scan.totalCollisions << std::endl;
+    for (const auto& t : scan.tools) {
+        if (!t.activeVersion.empty()) {
+            std::wcout << L"     * " << t.name << L" -> " << t.activeVersion << L" (" << t.activePath << L")" << std::endl;
+            if (t.hasCollision) {
+                std::wcout << L"       ⚠️ Collision: " << t.allPaths.size() << L" installs in %PATH%" << std::endl;
+            }
+            if (t.hasWindowsStoreShim) {
+                std::wcout << L"       ⚠️ Windows Store dummy shim detected!" << std::endl;
+            }
+        }
+    }
+    std::wstring auditMd = ToolchainRadar::GenerateAuditMarkdown(scan);
+    assert(!auditMd.empty());
+    assert(auditMd.find(L"PortPeek Toolchain & PATH Audit") != std::wstring::npos);
+    std::wcout << L"  [PASS] Toolchain scanning, collision detection, and audit report verified." << std::endl;
+
+    // Test 41: Floating Mobile Canvas (Batch 4 approved presets, rotation, scale invariance)
+    std::wcout << L"\n[TEST 41] Mobile Canvas: Viewport Dimensions, Scaling, and Rotation..." << std::endl;
+    auto& canvasMgr = MobileCanvas::MobileCanvasManager::Instance();
+    assert(!canvasMgr.IsOpen());
+    assert(!canvasMgr.IsLandscape());
+    assert(canvasMgr.IsTopmost());
+
+    // Initial iPhone 16 CSS viewport (invariant under Fit/50%/75%/100% display scale!)
+    int vpW = 0, vpH = 0;
+    canvasMgr.GetCurrentViewportDimensions(vpW, vpH);
+    assert(vpW == 393 && vpH == 852);
+    assert(canvasMgr.GetCurrentDeviceName() == L"iPhone 16");
+
+    // Rotate to landscape
+    canvasMgr.Rotate();
+    assert(canvasMgr.IsLandscape());
+    canvasMgr.GetCurrentViewportDimensions(vpW, vpH);
+    assert(vpW == 852 && vpH == 393);
+
+    // Rotate back to portrait
+    canvasMgr.Rotate();
+    assert(!canvasMgr.IsLandscape());
+
+    // Explicit scales: Fit -> 50% -> 75% -> 100% -> Fit (CSS viewport NEVER changes!)
+    canvasMgr.SelectScale(PortPeekCore::CanvasScaleMode::Scale50);
+    assert(canvasMgr.GetCurrentScale() == 0.50f);
+    canvasMgr.GetCurrentViewportDimensions(vpW, vpH);
+    assert(vpW == 393 && vpH == 852);
+
+    canvasMgr.SelectScale(PortPeekCore::CanvasScaleMode::Scale75);
+    assert(canvasMgr.GetCurrentScale() == 0.75f);
+
+    canvasMgr.SelectScale(PortPeekCore::CanvasScaleMode::Scale100);
+    assert(canvasMgr.GetCurrentScale() == 1.0f);
+
+    canvasMgr.SelectScale(PortPeekCore::CanvasScaleMode::Fit);
+
+    // Cycle device: Google Pixel 8 (412 x 915)
+    canvasMgr.CycleDevice();
+    assert(canvasMgr.GetCurrentDeviceName() == L"Google Pixel 8");
+    canvasMgr.GetCurrentViewportDimensions(vpW, vpH);
+    assert(vpW == 412 && vpH == 915);
+
+    // Cycle device: iPad (820 x 1180)
+    canvasMgr.CycleDevice();
+    assert(canvasMgr.GetCurrentDeviceName() == L"iPad");
+    canvasMgr.GetCurrentViewportDimensions(vpW, vpH);
+    assert(vpW == 820 && vpH == 1180);
+
+    // Cycle device: back to iPhone 16
+    canvasMgr.CycleDevice();
+    assert(canvasMgr.GetCurrentDeviceName() == L"iPhone 16");
+
+    // Toggle topmost
+    canvasMgr.ToggleTopmost();
+    assert(!canvasMgr.IsTopmost());
+    canvasMgr.ToggleTopmost();
+    assert(canvasMgr.IsTopmost());
+    std::wcout << L"  [PASS] Mobile Canvas device presets, rotation, and scale invariance verified." << std::endl;
+
     std::wcout << L"\n============================================================" << std::endl;
-    std::wcout << L" [ALL 30 VERIFICATION TESTS PASSED CLEANLY!]" << std::endl;
+    std::wcout << L" [ALL 41 LEGACY VERIFICATION TESTS PASSED CLEANLY!]" << std::endl;
     std::wcout << L"============================================================" << std::endl;
 
+    ConfigManager::SetRegistryKeysForTesting(L"", L"");
+    RegDeleteTreeW(HKEY_CURRENT_USER, testRegistryRoot.c_str());
+
+    const int phase2Result = RunPhase2Tests();
+    const int phase3Result = RunPhase3Tests();
+    const int batch3Result = RunBatch3Tests();
+    const int batch35Result = RunBatch35Tests();
+    const int batch4Result = RunBatch4Tests();
+    const int batch5Result = RunBatch5Tests();
+    const int batch6Result = RunBatch6Tests();
     WSACleanup();
-    return 0;
+    return phase2Result || phase3Result || batch3Result || batch35Result || batch4Result || batch5Result || batch6Result;
 }

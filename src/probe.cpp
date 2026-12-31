@@ -5,6 +5,8 @@
 #include <chrono>
 #include <algorithm>
 #include <cwctype>
+#include <map>
+#include <vector>
 
 #pragma comment(lib, "ws2_32.lib")
 
@@ -259,6 +261,22 @@ HttpProbeResult ProbeLoopbackPort(uint16_t port, uint32_t timeoutMs) {
         }
     }
 
+    // 10. OpenAPI / Swagger Documentation Detection
+    std::wstring lowerTitle = result.htmlTitle;
+    for (auto& c : lowerTitle) c = towlower(c);
+
+    if (result.frameworkHeader == L"FastAPI" || lowerTitle.find(L"swagger") != std::wstring::npos || lowerTitle.find(L"fastapi") != std::wstring::npos) {
+        result.swaggerPath = L"/docs";
+    } else if (result.frameworkHeader == L"ASP.NET Core" || lowerTitle.find(L"swagger ui") != std::wstring::npos) {
+        result.swaggerPath = L"/swagger";
+    } else if (lowerResp.find("/swagger") != std::string::npos) {
+        result.swaggerPath = L"/swagger";
+    } else if (lowerResp.find("/docs") != std::string::npos || lowerResp.find("swagger-ui") != std::string::npos) {
+        result.swaggerPath = L"/docs";
+    } else if (lowerResp.find("/api-docs") != std::string::npos) {
+        result.swaggerPath = L"/api-docs";
+    }
+
     result.latencyMs = (result.elapsedMs > 0.0) ? static_cast<int>(result.elapsedMs) : 1;
     if (result.elapsedMs <= 50.0) {
         result.health = PortHealth::Healthy;
@@ -268,7 +286,21 @@ HttpProbeResult ProbeLoopbackPort(uint16_t port, uint32_t timeoutMs) {
         result.health = PortHealth::Hung;
     }
 
+    // Record latency history for sparkline display
+    static std::map<uint16_t, std::vector<int>> s_latencyHistory;
+    auto& history = s_latencyHistory[port];
+    history.push_back(result.latencyMs);
+    if (history.size() > 6) {
+        history.erase(history.begin());
+    }
+    result.latencyHistory = history;
+
     return result;
+}
+
+std::wstring ProbeSwaggerEndpoint(uint16_t port, uint32_t timeoutMs) {
+    auto res = ProbeLoopbackPort(port, timeoutMs);
+    return res.swaggerPath;
 }
 
 } // namespace NetProbe

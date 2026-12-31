@@ -1,14 +1,13 @@
-name: PortPeek CI & Release
+name: PortPeek CI
 
 on:
   push:
     branches: [ main, master ]
-    tags: [ 'v*' ]
   pull_request:
     branches: [ main, master ]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -23,8 +22,20 @@ jobs:
       with:
         python-version: '3.11'
 
-    - name: Install dependencies
+    - name: Install Python icon dependencies
       run: pip install pillow numpy
+
+    - name: Restore WebView2 SDK static loader
+      shell: pwsh
+      run: |
+        $ver = (Get-Content third_party\webview2\VERSION.txt -Raw).Trim()
+        $url = "https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/$ver"
+        $pkg = "$env:RUNNER_TEMP\webview2.zip"
+        $ext = "$env:RUNNER_TEMP\webview2"
+        Invoke-WebRequest -Uri $url -OutFile $pkg
+        Expand-Archive -Path $pkg -DestinationPath $ext -Force
+        New-Item -ItemType Directory -Force -Path third_party\webview2\x64 | Out-Null
+        Copy-Item "$ext\build\native\x64\WebView2LoaderStatic.lib" third_party\webview2\x64\WebView2LoaderStatic.lib -Force
 
     - name: Set up MSVC Developer Command Prompt
       uses: ilammy/msvc-dev-cmd@v1
@@ -33,28 +44,43 @@ jobs:
       run: python generate_icons.py
 
     - name: Run Automated Verification Tests
-      run: cmd /c run_tests.bat
+      run: cmd /c run_tests.bat out\tests
 
-    - name: Build PortPeek Release Binary
-      run: cmd /c build.bat
+    - name: Build PortPeek Production Binary
+      run: cmd /c build.bat out\batch PortPeek.exe production
 
     - name: Install NSIS Compiler
       run: choco install nsis -y
 
     - name: Build PortPeek NSIS Installer
-      run: cmd /c build_installer.bat
+      run: cmd /c build_installer.bat out\batch\PortPeek.exe out\installer PortPeek-Setup-v0.3.0.exe
+
+    - name: Record Build Provenance
+      shell: pwsh
+      run: |
+        $exe = "out/batch/PortPeek.exe"
+        $setup = "out/installer/PortPeek-Setup-v0.3.0.exe"
+        $exeHash = (Get-FileHash $exe -Algorithm SHA256).Hash
+        $setupHash = (Get-FileHash $setup -Algorithm SHA256).Hash
+        $summary = @(
+          "PortPeek v0.3.0 build provenance (unsigned)",
+          "- EXE: $exe",
+          "- EXE bytes: $((Get-Item $exe).Length)",
+          "- EXE SHA-256: $exeHash",
+          "- Installer: $setup",
+          "- Installer bytes: $((Get-Item $setup).Length)",
+          "- Installer SHA-256: $setupHash",
+          "- Compiler: MSVC cl (static /MT, Release x64) + NSIS",
+          "- Runner: $env:RUNNER_IMAGE_NAME"
+        )
+        $summary | Out-File -FilePath build-provenance.txt -Encoding utf8
+        $summary | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
 
     - name: Upload Build Artifacts
       uses: actions/upload-artifact@v4
       with:
-        name: PortPeek-Windows-Installer
-        path: PortPeek-Setup-*.exe
-
-    - name: Create GitHub Release
-      if: startsWith(github.ref, 'refs/tags/v')
-      uses: softprops/action-gh-release@v2
-      with:
-        files: PortPeek-Setup-*.exe
-        generate_release_notes: true
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        name: PortPeek-Windows-v0.3.0
+        path: |
+          out/batch/PortPeek.exe
+          out/installer/PortPeek-Setup-v0.3.0.exe
+          build-provenance.txt

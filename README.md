@@ -1,227 +1,137 @@
 <div align="center">
 
-  <img src="appicon.png" width="130" height="130" alt="PortPeek Icon" />
+  <img src="appicon.png" width="104" height="104" alt="PortPeek Icon" />
 
   # PortPeek
 
-  ### *Stop typing `localhost:3000`. Just click and go.*
+  **Your localhost, one click away.**
 
-  [![Platform](https://img.shields.io/badge/Platform-Windows%2011%20%7C%2010%20(x64)-0078D6?style=for-the-badge&logo=windows)](https://github.com/i-ayushsingh/PortPeek)
-  [![Binary Size](https://img.shields.io/badge/Binary-~360%20KB-22c55e?style=for-the-badge&logo=speedtest)](https://github.com/i-ayushsingh/PortPeek)
-  [![CPU Usage](https://img.shields.io/badge/Idle%20CPU-0.0%25-brightgreen?style=for-the-badge)](https://github.com/i-ayushsingh/PortPeek)
-  [![RAM Footprint](https://img.shields.io/badge/Memory-%3C%208%20MB-blue?style=for-the-badge)](https://github.com/i-ayushsingh/PortPeek)
-  [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](https://opensource.org/licenses/MIT)
+  A lightweight, local-first Windows system-tray utility for discovering, understanding, previewing, and safely managing local development services.
 
-  <br/>
-
-  <p align="center">
-    <strong>PortPeek</strong> is an ultra-fast, invisible Windows system-tray utility that watches your local dev ports.<br/>
-    Click your tray icon or press <code>Win + Alt + P</code> to inspect every active local server, test on mobile via QR code, share live public previews, and jump straight to your app in one click.
-  </p>
-
-  <p align="center">
-    <a href="#-screenshots"><b>Screenshots</b></a> •
-    <a href="#-quick-download--install"><b>Download Now</b></a> •
-    <a href="#-why-portpeek"><b>Why PortPeek?</b></a> •
-    <a href="#-features-at-a-glance"><b>Features</b></a> •
-    <a href="#-how-it-works"><b>How It Works</b></a> •
-    <a href="#-shortcuts--tips"><b>Shortcuts & Tips</b></a> •
-    <a href="https://i-ayushsingh.github.io/PortPeek/"><b>Official Website & Docs</b></a>
-  </p>
+  [![Platform](https://img.shields.io/badge/Platform-Windows%2011%20%7C%2010%20(x64)-0078D6?style=flat-square&logo=windows)](https://github.com/i-ayushsingh/PortPeek)
+  [![Version](https://img.shields.io/badge/Version-v0.3.0-22c55e?style=flat-square)](https://github.com/i-ayushsingh/PortPeek/releases/tag/v0.3.0)
+  [![Native](https://img.shields.io/badge/Built%20With-C%2B%2B17%20%2B%20Win32%20%2B%20Direct2D-27272a?style=flat-square)](docs/ARCHITECTURE.md)
+  [![License](https://img.shields.io/badge/License-MIT-16a34a?style=flat-square)](LICENSE)
 
 </div>
 
----
+> [!NOTE]
+> **Early development:** PortPeek is still in early development. While its core features are functional, you may encounter bugs, unexpected behavior, or compatibility issues. We are actively working to improve stability, performance, and the overall experience. Bug reports, feedback, feature suggestions, and contributions are always welcome on [GitHub Issues](https://github.com/i-ayushsingh/PortPeek/issues).
 
-## 📸 Screenshots
+---
 
 <p align="center">
-  <img src="screenshots/portpeek-overview.jpg" alt="PortPeek System Tray Overview" width="100%" />
-  <br/>
-  <sub><em>PortPeek living quietly in the Windows 11 system tray with an active local dev server detected.</em></sub>
+  <img src="docs/assets/screenshots/main-dark.png" width="380" alt="PortPeek Dark Flyout" />
+  &nbsp;&nbsp;
+  <img src="docs/assets/screenshots/mobile-canvas.png" width="236" alt="PortPeek Isolated Floating Mobile Canvas" />
 </p>
 
-<table align="center">
-  <tr>
-    <td align="center" valign="top">
-      <img src="screenshots/portpeek-aliases.png" alt="Custom Port Aliases (.portpeek)" />
-      <br/>
-      <sub><strong>Custom Port Aliases (<code>.portpeek</code>)</strong></sub>
-    </td>
-    <td align="center" valign="top">
-      <img src="screenshots/portpeek-devtools.png" alt="Developer Tools Submenu" />
-      <br/>
-      <sub><strong>Developer Tools Submenu</strong></sub>
-    </td>
-  </tr>
-</table>
+<p align="center">
+  <sub><em>Left: Native Direct2D system-tray flyout (Dark theme). Right: Isolated floating Mobile Canvas previewing a local responsive site.</em></sub>
+</p>
 
----
+## Why PortPeek
 
-## ⚡ The Pain vs The Cure
+PortPeek lives quietly in your Windows system tray and opens near your tray icon (or via `Win + Alt + P`). No dashboard window, no Electron shell, no account, no cloud sync, and no telemetry.
 
-| 😫 Without PortPeek | 🚀 With PortPeek |
-|---|---|
-| Open new browser tab $\rightarrow$ try to remember if it was `:3000`, `:5173`, or `:8080`. | **Click tray icon $\rightarrow$ Click port.** You're instantly in your app. |
-| Test responsive website on physical phone $\rightarrow$ find local Wi-Fi IPv4 in ipconfig $\rightarrow$ manually type URL. | **Click `Test on Phone` $\rightarrow$ Scan native QR code.** Instantly open on iOS/Android. |
-| Share localhost preview with remote teammate $\rightarrow$ install & configure tunnel CLI. | **Click `Public Tunnel` $\rightarrow$ 1-click Cloudflare tunnel.** Copies HTTPS preview URL. |
-| Kill stuck orphaned server: `netstat -ano \| findstr :3000` $\rightarrow$ `taskkill /F /PID 14200`. | **Click `Stop Process / Free Port` $\rightarrow$ Click port.** Done in 0.2 seconds. |
-| Run 3 microservices $\rightarrow$ open 3 browser tabs one by one. | **Click `Open All Active (3)`** $\rightarrow$ all apps open together. |
-| Heavy Electron / Webview background tools that eat 300 MB of RAM. | **Pure Win32 C++17 native:** **~360 KB binary**, **0.0% CPU**, **< 8 MB RAM**. |
+- **Single native x64 executable** (`~1.53 MB` production build, zero extra shipped DLLs)
+- **Passive asynchronous discovery** (TCP & UDP, IPv4 & IPv6 — zero hidden HTTP polling)
+- **Safety-first controls** (never terminates processes blindly by port/PID or from a notification click)
+- **Per-user & local-first** (no Administrator prompt required for install or normal operation)
 
----
+## Key Capabilities
 
-## 📥 Quick Download & Install
+- **Instant Service Discovery & Identification** — Groups shared Windows service bindings, surfaces development servers and frameworks honestly, and keeps verified facts separate from inferred hints.
+- **Search-First Command Palette** — Filter live by project, port, PID, process, framework, or structured filters (`port:4321`, `framework:vite`, `protocol:tcp`). Prefix with `>` to jump straight to commands (`> free`, `> watch`, `> history`, `> radar`, `> aliases`, `> canvas`, `> settings`).
+- **Safe Process Stopping** — Validates stable process identity (`PID` + creation time) and fresh listener ownership before presenting an impact preview. Prefers graceful shutdown first and requires a separate confirmation before forcing termination.
+- **Floating Mobile Canvas (`Win + Alt + M`)** — Single native window hosting an isolated, demand-loaded WebView2 preview in a separate child process (`--canvas`). Includes iPhone 16, Pixel 8, and iPad responsive presets, portrait/landscape rotation, scale invariance (`50%`, `75%`, `100%`, `Fit`), always-on-top, and viewport-only screenshot copy.
+- **LAN QR Sharing (`Test on Phone`)** — Generates crisp standards-compliant QR codes with interface selection and honest loopback-only guidance (never creates a misleading LAN QR for `127.0.0.1`-only servers).
+- **Explicit Public Tunnels** — Supports user-consented `cloudflared` Quick Tunnels with exact local destination verification and Win32 Job Object containment. Never auto-installs packages or silently switches providers.
+- **Free Port Finder & Port Watch** — Check local TCP bind availability on demand (`1–65535`) with nearby alternatives; create persistent or one-time watches for occupied, free, or owner-change events with Windows tray notifications while closed.
+- **Developer Utilities** — Native Port Alias editor (`.portpeek` / `portpeek.json`), Toolchain & PATH Radar, Ephe session discovery, Quick Share Details, Editor & Terminal integration (VS Code, Cursor, Antigravity, Visual Studio, Zed), opt-in privacy-safe Recent History (disabled by default), and portable JSON settings export/import/reset.
+- **Personalization** — Follow Windows, Light, Dark, and OLED Black themes; Comfortable and Compact densities; custom accent color picker; presentation-only exclusions; and customizable global shortcuts with conflict rollback.
 
-Download the official Windows installer:
+## Screenshots
 
-👉 **[Download PortPeek-Setup-v0.2.1.exe](https://github.com/i-ayushsingh/PortPeek/releases/latest)** *(~365 KB, Windows 11 & 10 x64)*
+| OLED Black | Service Details | LAN QR Sharing |
+| :---: | :---: | :---: |
+| <img src="docs/assets/screenshots/main-oled.png" width="260" alt="OLED Black theme" /> | <img src="docs/assets/screenshots/service-details.png" width="260" alt="Service details" /> | <img src="docs/assets/screenshots/lan-qr.png" width="260" alt="LAN QR Sharing" /> |
 
-- 🚀 **Zero-Friction Per-User Installation:** Installs to `%LOCALAPPDATA%\Programs\PortPeek` with zero UAC Administrator prompt requirements.
-- 🪟 **Seamless Shell Integration:** Adds Start Menu shortcuts, optional desktop shortcut, and a clean uninstaller in Windows Settings.
-- 🍃 **Ultra-Lightweight:** Instant install in < 1 second.
+| Free Port Finder | Port Watches | Appearance & Accents |
+| :---: | :---: | :---: |
+| <img src="docs/assets/screenshots/free-port-finder.png" width="260" alt="Free Port Finder" /> | <img src="docs/assets/screenshots/port-watch.png" width="260" alt="Port Watches" /> | <img src="docs/assets/screenshots/appearance.png" width="260" alt="Appearance Preferences" /> |
 
-> 💡 **Pro-Tip:** Once installed, click `Preferences ▶ Start with Windows` to have PortPeek silently available in your tray whenever your computer boots!
+<sub><em>Flyout screenshots are captured via the production Direct2D renderer using isolated fixtures; the Mobile Canvas hero capture above is a live native window rendering a test-owned local demo page.</em></sub>
 
----
+## Download & Installation
 
-## 🎯 Features at a Glance
+Download **[PortPeek v0.3.0](https://github.com/i-ayushsingh/PortPeek/releases/tag/v0.3.0)** from GitHub Releases:
 
-### 📱 1. Mobile LAN Tester & QR Code ("Test on Phone")
-- Instant Wi-Fi LAN IP detection (`http://192.168.1.X:3000`) via native `GetAdaptersAddresses`.
-- Generates standard **ISO/IEC 18004 QR Code Model 2** with 4-module quiet zone on a high-contrast white card.
-- **Multi-Port Selection:** When multiple servers are active, choose which port to test on mobile.
-- Scan with iOS Camera, Google Lens, Samsung Camera, or Brave Scanner for instant device testing.
+> **Unsigned executable notice:** Releases are currently **unsigned** (no code-signing certificate is configured yet), so Windows SmartScreen may show *"Windows protected your PC"*. You can verify downloads against `SHA256SUMS.txt` attached to the release.
 
-### 🌐 2. One-Click Public Tunnel (Cloudflare & Localtunnel Bridge)
-- Instantly share a live localhost preview with clients, remote teammates, or webhook testers (Stripe/GitHub).
-- Supports 1-click **Cloudflare Quick Tunnels** (`cloudflared` free `*.trycloudflare.com`, zero login required).
-- Provides copyable CLI commands for **Localtunnel** (`npx localtunnel --port <port>`).
-- 1-click **Stop Tunnel** directly from the tray.
+- **Installer (Recommended):** `PortPeek-Setup-v0.3.0.exe` — per-user NSIS installer under `%LOCALAPPDATA%\Programs\PortPeek`. No Administrator privileges required; preserves settings on upgrade; optional user-data removal on uninstall.
+- **Portable:** `PortPeek-Portable-v0.3.0-x64.zip` — extract anywhere and run `PortPeek.exe`.
+- **Standalone:** `PortPeek.exe` — single x64 executable.
 
-### ⏱️ 3. Real-Time Health & Latency Meter
-- Subtle latency dots showing live responsiveness:
-  - 🟢 **Fast / Responsive (< 50ms):** e.g. `3000 Next.js (2ms)`
-  - 🟡 **Slow / Heavy (50ms – 1000ms):** e.g. `8000 Python Backend (420ms)`
-  - 🔴 **Hung / Unresponsive (> 1000ms):** Auto-kill offer.
+## Quick Start
 
-### 📌 4. Custom Port Aliases (`.portpeek`)
-- Give custom, human-readable names to your database and service ports (e.g., `5432: Storefront DB`, `6379: Cache`).
-- Supports workspace `.portpeek` / `portpeek.json` files, global `%USERPROFILE%\.portpeek\config.json`, and registry overrides.
+1. Launch **PortPeek** (tray icon appears near the clock or inside the `^` overflow menu).
+2. Click the tray icon or press **`Win + Alt + P`** to open the flyout.
+3. Click a web service to open it, press **`Ctrl + K`** for contextual actions, or **`Ctrl + I`** for details.
+4. Type **`>`** in search to discover tools and settings, or type a port number (e.g. `5179`) to check availability.
+5. Press **`Win + Alt + M`** to open Mobile Canvas for your local web service.
 
-### 🛠️ 5. Categorized System Background Processes
-- Instead of a massive disorganized list, Windows background listeners are organized into clean submenus:
-  - 🛠️ **IDE & Language Servers** (`Code.exe`, `OpenCode.exe`, `Antigravity.exe`, Language Servers)
-  - ⚙️ **Windows System Services** (`135 RPC`, `139 NetBIOS`, `445 SMB`, `5357 WSDAPI`)
-  - 📦 **Background Internal Ports** (ephemeral and loopback sockets)
+## Keyboard Shortcuts
 
-### ⚡ 6. Port Conflict / "Free Up Port" Helper
-- Click any port under `Stop Process / Free Port` to cleanly terminate whichever process holds it hostage.
-- Displays PID, process name, and RAM usage before termination.
+Default bindings (customizable in **Settings → Keyboard shortcuts**):
 
----
+| Shortcut | Action |
+| --- | --- |
+| `Win + Alt + P` | Toggle PortPeek flyout |
+| `Win + Alt + M` | Toggle Mobile Canvas |
+| `Ctrl + F` | Focus search bar |
+| `Ctrl + K` | Contextual actions for selected service |
+| `Ctrl + I` | Service details |
+| `Ctrl + D` | Pin / unpin selected service |
+| `F5` | Refresh services |
+| `Enter` | Open selected web service / run command |
+| `Esc` | Clear search → go back → close flyout |
 
-## 🎮 How It Works
+## Privacy, Optional Dependencies & Public Sharing
 
-```text
-┌─────────────────────────────────────────────────────────────┐
-│  Press [Win + Alt + P]  OR  Click PortPeek System Tray Icon │
-└──────────────────────────────┬──────────────────────────────┘
-                               │
-                               ▼
-  ┌─────────────────────────────────────────────────────────┐
-  │ PortPeek (3 active)                                     │
-  ├─────────────────────────────────────────────────────────┤
-  │ 3000    PortPeek Docs [Next.js] (2ms • 48 MB)           │ ──▶ [1-Click] Opens http://localhost:3000
-  │ 5173    dashboard [Vite] (1ms • 34 MB)                  │ ──▶ [1-Click] Opens http://localhost:5173
-  │ 8000    api-service [FastAPI] (3ms • 28 MB)             │ ──▶ [1-Click] Opens http://localhost:8000
-  │ Open All Active (3)                                     │ ──▶ [1-Click] Opens all 3 in browser tabs
-  ├─────────────────────────────────────────────────────────┤
-  │ System Background (29)                                ▶ │ ──▶ Categorized IDE, System & Internal sockets
-  │ Copy URL                                                │ ──▶ Copy http://localhost:<port>
-  │ Test on Phone (QR Code)                               ▶ │ ──▶ Choose port & scan mobile QR code
-  │ Public Tunnel (Cloudflare)                            ▶ │ ──▶ Share temporary HTTPS preview URL
-  │ Developer Tools                                       ▶ │ ──▶ Open in VS Code, Terminal, Markdown
-  │ Stop Process / Free Port                              ▶ │ ──▶ Terminate stuck servers
-  │ Port Aliases (.portpeek)                              ▶ │ ──▶ Custom port aliases guide & config
-  │ Preferences                                           ▶ │ ──▶ Start with Windows & Hotkey toggle
-  ├─────────────────────────────────────────────────────────┤
-  │ Refresh                                                 │ ──▶ Instant rescan (PortPeek Refreshed ✓)
-  │ Exit                                                    │
-  └─────────────────────────────────────────────────────────┘
-```
+- **Local-first privacy:** No accounts, no analytics, no telemetry, and no background HTTP probes. Recent service history is **disabled by default** and never stores paths, credentials, query strings, or command lines.
+- **Optional dependencies:**
+  - **Microsoft Edge WebView2 Evergreen Runtime** — optional, used **only** inside Mobile Canvas (preinstalled on Windows 11). Core PortPeek runs normally without it.
+  - **`cloudflared`** — optional, user-installed CLI required only for managed Cloudflare Quick Tunnels.
+- **Public sharing notice:** Managed tunnels expose the chosen local service to the public internet until stopped or PortPeek exits. Review the exact destination shown in the consent prompt before starting.
 
----
+## Troubleshooting
 
-## 🕹️ Shortcuts & Quick Tips
+- **Flyout doesn't show on `Win + Alt + P`:** Another app may own that hotkey. Open **Settings → Keyboard shortcuts** to pick a new combination or check the conflict notice.
+- **Phone can't reach LAN QR URL:** Ensure your server binds to `0.0.0.0` (not `127.0.0.1`), both devices share the same Wi-Fi/LAN, and Windows Firewall allows inbound traffic on that port.
+- **Mobile Canvas won't open:** Verify the Microsoft Edge WebView2 Evergreen Runtime is installed. PortPeek works normally without it.
+- **Build or installer issues:** See [docs/README.md](docs/README.md).
 
-| Shortcut / Action | What it does |
-|---|---|
-| **`Win + Alt + P`** | **Summon PortPeek anywhere** on your screen right near the system tray! |
-| **`F5`** | **Refresh port list** with instant visual confirmation (`Refreshed ✓`). |
-| **1-Click on Port** | Opens `localhost:<port>` in your browser immediately. |
-| **`Open All Active (N)`** | Launches every active dev server in a new browser tab. |
-| **`Test on Phone`** | Select any running dev port and scan the QR code from your phone camera. |
-| **`Public Tunnel`** | Launches Cloudflare tunnel and copies public `*.trycloudflare.com` HTTPS URL. |
-| **`Developer Tools ▶ Open in VS Code`** | Launches VS Code directly in the detected project folder. |
-| **`Developer Tools ▶ Open in Terminal`** | Launches Windows Terminal (`wt.exe`) in the project folder. |
-| **`Developer Tools ▶ Export Ports as Markdown`** | Copies an organized Markdown summary of all active ports. |
-| **`Stop Process / Free Port`** | Kills an orphaned or stuck dev server holding your port hostage. |
+## Building from Source
 
----
-
-<details>
-<summary><b>🛠️ Power Developer Features & Architecture (Click to expand)</b></summary>
-
-<br/>
-
-### Deep Process & Kernel Inspection
-- Direct Win32 `GetExtendedTcpTable` (IPv4 & IPv6) with zero process spawning overhead (< 1ms).
-- Reads process command lines in user-mode via `NtQueryInformationProcess(ProcessCommandLineInformation = 60)` with least-privilege security (no Admin prompt required).
-- Extracts active project directories automatically from script arguments (`node C:\Projects\cool-app\server.js` $\rightarrow$ `cool-app`).
-
-### Fast Winsock Non-Blocking Probing (< 2ms)
-- Non-blocking Winsock loopback probe with `TCP_NODELAY` and strict 25ms timeout bounds.
-- Extracts HTML `<title>` tags and `Server:` / `X-Powered-By:` response headers without ever hanging the UI thread.
-- Calculates microsecond round-trip connection latency for the real-time health meter.
-
-### Standard ISO/IEC 18004 QR Generation
-- Uses the official Nayuki Model 2 QR engine (`qrcodegen.c`) with Reed-Solomon polynomial division and 8-mask penalty scoring.
-- Renders with a 4-module (28px) quiet zone for instant optical camera recognition.
-
-### Exporting Ports Example
-Clicking `Developer Tools ▶ Export Ports as Markdown` generates clean clipboard markdown:
-```markdown
-### Active Local Ports (PortPeek)
-- [Next.js App](http://localhost:3000) — `node.exe` (Next.js) • 48 MB • PID 14200
-- [Vite Dashboard](http://localhost:5173) — `node.exe` (Vite) • 34 MB • PID 16780
-- [FastAPI Service](http://localhost:8000) — `python.exe` (FastAPI) • 28 MB • PID 18900
-```
-
-</details>
-
----
-
-## 🔨 Building from Source
-
-To compile PortPeek locally using Microsoft Visual C++:
+Requires Windows 10/11 (x64), Visual Studio 2022 Build Tools (MSVC C++17), Windows SDK 10.0.26100+, and optionally CMake 3.16+ and NSIS 3.13+:
 
 ```cmd
-# 1. Clone the repository
-git clone https://github.com/i-ayushsingh/PortPeek.git
-cd PortPeek
+:: Production standalone binary (no dev/QA/fixture hooks)
+build.bat out\batch PortPeek.exe production
 
-# 2. Build Release x64 binary
-build.bat
+:: Automated test suite (791 checks)
+run_tests.bat out\tests
 
-# 3. Build NSIS installer (requires NSIS 3+)
-build_installer.bat
+:: Per-user NSIS installer
+build_installer.bat out\batch\PortPeek.exe out\installer PortPeek-Setup-v0.3.0.exe
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for full architecture notes and guidelines.
+## Documentation, Feedback & License
 
----
-
-## 📄 License
-
-PortPeek is free and open-source software licensed under the **[MIT License](LICENSE)**.
+- Engineering docs & architecture index: [docs/README.md](docs/README.md)
+- Changelog: [CHANGELOG.md](CHANGELOG.md)
+- Report bugs or suggest features: [GitHub Issues](https://github.com/i-ayushsingh/PortPeek/issues)
+- Security model & reporting: [SECURITY.md](SECURITY.md)
+- Contributing: [CONTRIBUTING.md](CONTRIBUTING.md)
+- License: [MIT License](LICENSE) · [Third-Party Notices](THIRD-PARTY-NOTICES.txt)

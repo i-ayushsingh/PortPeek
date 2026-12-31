@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PortPeek Canvas Responsive Fixture</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: #121215; color: #f4f4f5; padding: 16px; min-height: 180vh;
+    position: relative;
+  }
+  .corner {
+    position: fixed; width: 28px; height: 28px; font-size: 11px;
+    border: 1px solid #3f3f46; border-radius: 6px; background: #1e1e22; color: #f4f4f5;
+    display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 10;
+  }
+  #tl { top: 4px; left: 4px; } #tr { top: 4px; right: 4px; }
+  #bl { bottom: 4px; left: 4px; } #br { bottom: 4px; right: 4px; }
+  .corner.hit { background: #16803c; border-color: #65c98b; }
+  .card {
+    background: #1b1b1f; border: 1px solid #303036; border-radius: 12px;
+    padding: 14px; margin: 32px 0 12px;
+  }
+  .bp { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #27272a; }
+  @media (max-width: 480px) { .bp::after { content: "MOBILE (<=480px)"; } .bp { background: #166534; } }
+  @media (min-width: 481px) and (max-width: 900px) { .bp::after { content: "TABLET (481-900px)"; } .bp { background: #1d4ed8; } }
+  @media (min-width: 901px) { .bp::after { content: "WIDE (>900px)"; } .bp { background: #7c2d12; } }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-family: monospace; font-size: 13px; }
+  td { padding: 5px 0; border-bottom: 1px solid #27272a; }
+  td:last-child { text-align: right; color: #65c98b; }
+  input { width: 100%; padding: 8px 10px; margin-top: 10px; background: #0f0f11; border: 1px solid #3f3f46; border-radius: 8px; color: #f4f4f5; }
+  button.btn { margin-top: 10px; padding: 8px 14px; border-radius: 8px; border: 1px solid #3f3f46; background: #27272a; color: #f4f4f5; cursor: pointer; }
+  .scroll-mark { margin-top: 40px; padding: 12px; border: 1px dashed #3f3f46; border-radius: 8px; color: #a1a1aa; }
+</style>
+</head>
+<body>
+  <button class="corner" id="tl" onclick="hit('tl')">TL</button>
+  <button class="corner" id="tr" onclick="hit('tr')">TR</button>
+  <button class="corner" id="bl" onclick="hit('bl')">BL</button>
+  <button class="corner" id="br" onclick="hit('br')">BR</button>
+
+  <div class="card">
+    <h2 style="font-size:16px;margin-bottom:6px;">PortPeek Canvas Probe <span id="srvVer" style="color:#a1a1aa;font-size:12px;">v1</span></h2>
+    <span class="bp"></span>
+    <table>
+      <tr><td>innerW x H</td><td id="vp">-</td></tr>
+      <tr><td>clientW x H</td><td id="cw">-</td></tr>
+      <tr><td>visualVP</td><td id="vvp">-</td></tr>
+      <tr><td>DPR</td><td id="dpr">-</td></tr>
+      <tr><td>&lt;=393 / &gt;=394</td><td id="mm">-</td></tr>
+      <tr><td>Orientation</td><td id="orient">-</td></tr>
+      <tr><td>Touch</td><td id="tp">-</td></tr>
+      <tr><td>Clicks / Corners</td><td id="clicks">0 / none</td></tr>
+      <tr><td>ScrollY</td><td id="sy">0</td></tr>
+    </table>
+    <input id="txt" placeholder="Type to test keyboard input" />
+    <button class="btn" id="incBtn" onclick="inc()">Tap counter</button>
+  </div>
+
+  <div class="scroll-mark">Scroll marker 1 — vertical scroll test</div>
+  <div class="scroll-mark">Scroll marker 2 — bottom reachability check</div>
+
+<script>
+  let count = 0;
+  const hitSet = new Set();
+  function update() {
+    document.getElementById('vp').textContent = window.innerWidth + ' x ' + window.innerHeight;
+    document.getElementById('cw').textContent = document.documentElement.clientWidth + ' x ' + document.documentElement.clientHeight;
+    const vv = window.visualViewport;
+    document.getElementById('vvp').textContent = vv ? (Math.round(vv.width * 100) / 100 + ' x ' + Math.round(vv.height * 100) / 100) : '-';
+    document.getElementById('dpr').textContent = String(window.devicePixelRatio);
+    document.getElementById('mm').textContent = matchMedia('(max-width:393px)').matches + ' / ' + matchMedia('(min-width:394px)').matches;
+    document.getElementById('orient').textContent = (screen.orientation && screen.orientation.type) ? screen.orientation.type : (window.innerWidth > window.innerHeight ? 'landscape' : 'portrait');
+    document.getElementById('tp').textContent = (navigator.maxTouchPoints || 0) + ' / ' + ('ontouchstart' in window);
+    document.getElementById('sy').textContent = String(Math.round(window.scrollY));
+  }
+  function inc() { count++; document.getElementById('clicks').textContent = count + ' / ' + (hitSet.size ? Array.from(hitSet).sort().join(',') : 'none'); }
+  function hit(id) {
+    hitSet.add(id);
+    document.getElementById(id).classList.add('hit');
+    document.getElementById('clicks').textContent = count + ' / ' + Array.from(hitSet).sort().join(',');
+  }
+  window.addEventListener('resize', update);
+  window.addEventListener('scroll', update);
+  window.addEventListener('orientationchange', update);
+  update();
+  window.__portpeekMetrics = () => ({
+    width: window.innerWidth,
+    height: window.innerHeight,
+    clientWidth: document.documentElement.clientWidth,
+    clientHeight: document.documentElement.clientHeight,
+    vvWidth: window.visualViewport ? Math.round(window.visualViewport.width * 100) / 100 : 0,
+    vvHeight: window.visualViewport ? Math.round(window.visualViewport.height * 100) / 100 : 0,
+    dpr: window.devicePixelRatio,
+    mmMax393: matchMedia('(max-width:393px)').matches,
+    mmMin394: matchMedia('(min-width:394px)').matches,
+    orientation: (screen.orientation && screen.orientation.type) ? screen.orientation.type : '',
+    maxTouchPoints: navigator.maxTouchPoints || 0,
+    hasTouchStart: ('ontouchstart' in window),
+    scrollY: Math.round(window.scrollY),
+    clicks: count,
+    corners: Array.from(hitSet).sort().join(','),
+    text: document.getElementById('txt').value,
+    ver: document.getElementById('srvVer').textContent
+  });
+</script>
+</body>
+</html>

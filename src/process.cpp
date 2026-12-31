@@ -1,7 +1,8 @@
-#include "process.h"
+#include "process_util.h"
 #include <winternl.h>
 #include <psapi.h>
 #include <shellapi.h>
+#include <tlhelp32.h>
 #include <vector>
 #include <algorithm>
 #include <cwctype>
@@ -270,6 +271,55 @@ size_t GetProcessMemoryUsageMb(DWORD pid) {
     return 0;
 }
 
+PortPeekCore::ProcessIdentity GetProcessIdentity(DWORD pid) {
+    PortPeekCore::ProcessIdentity identity;
+    identity.pid = static_cast<PortPeekCore::Pid>(pid);
+    if (pid == 0) {
+        identity.name = L"System Idle Process";
+        return identity;
+    }
+    if (pid == 4) {
+        identity.name = L"System";
+        return identity;
+    }
+
+    ScopedHandle hProcess(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid));
+    if (!hProcess.IsValid()) {
+        hProcess = ScopedHandle(OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, FALSE, pid));
+    }
+    if (!hProcess.IsValid()) {
+        identity.name = L"Unknown process";
+        return identity;
+    }
+
+    FILETIME creation{}, exitTime{}, kernelTime{}, userTime{};
+    if (GetProcessTimes(hProcess, &creation, &exitTime, &kernelTime, &userTime)) {
+        ULARGE_INTEGER ticks{};
+        ticks.LowPart = creation.dwLowDateTime;
+        ticks.HighPart = creation.dwHighDateTime;
+        identity.creationTime = ticks.QuadPart;
+    }
+
+    wchar_t pathBuffer[MAX_PATH * 4] = { 0 };
+    DWORD bufferSize = static_cast<DWORD>(sizeof(pathBuffer) / sizeof(pathBuffer[0]));
+    if (QueryFullProcessImageNameW(hProcess, 0, pathBuffer, &bufferSize) && bufferSize > 0) {
+        identity.imagePath.assign(pathBuffer, bufferSize);
+        identity.name = ExtractFileName(identity.imagePath);
+    } else {
+        bufferSize = static_cast<DWORD>(sizeof(pathBuffer) / sizeof(pathBuffer[0]));
+        if (QueryFullProcessImageNameW(hProcess, PROCESS_NAME_NATIVE, pathBuffer, &bufferSize) && bufferSize > 0) {
+            identity.imagePath.assign(pathBuffer, bufferSize);
+            identity.name = ExtractFileName(identity.imagePath);
+        } else if (GetProcessImageFileNameW(hProcess, pathBuffer, static_cast<DWORD>(sizeof(pathBuffer) / sizeof(pathBuffer[0]))) > 0) {
+            identity.imagePath = pathBuffer;
+            identity.name = ExtractFileName(identity.imagePath);
+        } else {
+            identity.name = L"Unknown process";
+        }
+    }
+    return identity;
+}
+
 ProjectInfo ParseCommandLine(const std::wstring& cmdLine, const std::wstring& fallbackProcessName) {
     ProjectInfo res;
     std::wstring lowerCmd = ToLower(cmdLine);
@@ -363,15 +413,6 @@ ProjectInfo ParseCommandLine(const std::wstring& cmdLine, const std::wstring& fa
     return res;
 }
 
-bool TerminateProcessByPid(DWORD pid) {
-    if (pid == 0 || pid == 4) return false;
-
-    ScopedHandle hProcess(OpenProcess(PROCESS_TERMINATE, FALSE, pid));
-    if (!hProcess.IsValid()) return false;
-
-    return TerminateProcess(hProcess, 1) != FALSE;
-}
-
 bool OpenProjectInEditor(const std::wstring& folderPath, const std::wstring& editorCmd) {
     if (folderPath.empty()) return false;
 
@@ -415,6 +456,69 @@ bool OpenProjectInTerminal(const std::wstring& folderPath) {
     );
 
     return (reinterpret_cast<INT_PTR>(hInst) > 32);
+}
+
+DWORD GetParentProcessId(DWORD pid) {
+    if (pid == 0 || pid == 4) return 0;
+    HANDLE hSnap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (hSnap == INVALID_HANDLE_VALUE) return 0;
+
+    PROCESSENTRY32W pe = { sizeof(PROCESSENTRY32W) };
+    DWORD parentPid = 0;
+    if (Process32FirstW(hSnap, &pe)) {
+        do {
+            if (pe.th32ProcessID == pid) {
+                parentPid = pe.th32ParentProcessID;
+                break;
+            }
+        } while (Process32NextW(hSnap, &pe));
+    }
+    CloseHandle(hSnap);
+    return parentPid;
+}
+
+bool IsProcessOrphaned(DWORD pid, const std::wstring& processName) {
+    if (pid == 0 || pid == 4) return false;
+
+    std::wstring lowerName = processName;
+    for (auto& c : lowerName) c = towlower(c);
+
+    bool isDevProc = (lowerName.find(L"node") != std::wstring::npos ||
+                      lowerName.find(L"python") != std::wstring::npos ||
+                      lowerName.find(L"uvicorn") != std::wstring::npos ||
+                      lowerName.find(L"vite") != std::wstring::npos ||
+                      lowerName.find(L"bun") != std::wstring::npos ||
+                      lowerName.find(L"deno") != std::wstring::npos ||
+                      lowerName.find(L"java") != std::wstring::npos ||
+                      lowerName.find(L"ruby") != std::wstring::npos ||
+                      lowerName.find(L"php") != std::wstring::npos);
+
+    if (!isDevProc) return false;
+
+    DWORD parentPid = GetParentProcessId(pid);
+    if (parentPid == 0) return true;
+
+    HANDLE hParent = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, parentPid);
+    if (!hParent) {
+        return true;
+    }
+
+    DWORD exitCode = 0;
+    if (GetExitCodeProcess(hParent, &exitCode) && exitCode != STILL_ACTIVE) {
+        CloseHandle(hParent);
+        return true;
+    }
+
+    std::wstring parentName = GetProcessNameByPid(parentPid);
+    CloseHandle(hParent);
+
+    for (auto& c : parentName) c = towlower(c);
+
+    if (parentName == L"explorer.exe" || parentName == L"services.exe") {
+        return true;
+    }
+
+    return false;
 }
 
 } // namespace ProcessUtil

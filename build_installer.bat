@@ -1,9 +1,24 @@
 @echo off
-setlocal
+setlocal enabledelayedexpansion
+
+cd /d "%~dp0"
+set "OUT_DIR=out\installer"
+set "BUILD_EXE=out\batch\PortPeek.exe"
+set "OUT_NAME=PortPeek-Setup-v0.3.0.exe"
+
+if not "%~1"=="" set "BUILD_EXE=%~1"
+if not "%~2"=="" set "OUT_DIR=%~2"
+if not "%~3"=="" set "OUT_NAME=%~3"
 
 echo ============================================================
 echo  Building PortPeek NSIS Installer
 echo ============================================================
+
+if not exist "%BUILD_EXE%" (
+    echo [!] Missing isolated build output: %BUILD_EXE%
+    echo [!] Run build.bat first. The installer does not package stale root EXEs.
+    exit /b 1
+)
 
 set "MAKENSIS="
 
@@ -28,14 +43,23 @@ if not defined MAKENSIS (
     exit /b 1
 )
 
+if not exist "%OUT_DIR%" (
+    mkdir "%OUT_DIR%"
+    if !ERRORLEVEL! NEQ 0 (
+        echo [!] Could not create installer output directory: %OUT_DIR%
+        exit /b 1
+    )
+)
+
 echo [*] Using NSIS compiler: "%MAKENSIS%"
-echo [*] Compiling installer with NSIS...
-"%MAKENSIS%" /V3 "installer.nsi"
+echo [*] Packaging binary:    "%BUILD_EXE%"
+echo [*] Output installer:    "%OUT_DIR%\%OUT_NAME%"
+"%MAKENSIS%" /V3 /DPORTPEEK_BUILD_EXE="%BUILD_EXE%" /DPORTPEEK_OUT_FILE="%OUT_DIR%\%OUT_NAME%" "installer.nsi"
 
 if %ERRORLEVEL% EQU 0 (
     echo.
     echo ============================================================
-    echo  [OK] Installer Build Succeeded: PortPeek-Setup-v0.2.1.exe
+    echo  [OK] Installer Build Succeeded: %OUT_DIR%\%OUT_NAME%
     echo ============================================================
 ) else (
     echo [!] NSIS compilation failed with error code %ERRORLEVEL%.
